@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>League Watcher</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-status="off" data-enabled="false">
+
+  <!-- Icon sprite (outline, 24px grid) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="neon" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#cd7dff"/>
+        <stop offset="1" stop-color="#e986ff"/>
+      </linearGradient>
+    </defs>
+    <symbol id="i-mark" viewBox="0 0 32 32">
+      <path d="M7.75 25.5 L15.25 5" />
+      <path d="M13.25 26.5 L20.75 6" />
+      <path d="M18.75 27 L24.25 12" />
+    </symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M7 6a7.75 7.75 0 1 0 10 0"/><path d="M12 4v8"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3v7h6l-8 11v-7H5l8-11"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3h.393a7.5 7.5 0 0 0 7.92 12.446A9 9 0 1 1 12 2.992z"/></symbol>
+    <symbol id="i-plug-off" viewBox="0 0 24 24"><path d="M16.123 16.092l-.177.177a5.81 5.81 0 1 1-8.215-8.215l.159-.159"/><path d="M4 20l3.5-3.5"/><path d="M15 4l-3.5 3.5"/><path d="M20 9l-3.5 3.5"/><path d="M3 3l18 18"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M21 21l-6-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 9v4"/><path d="M12 16v.01"/><path d="M10.363 3.591L2.257 17.125a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636-2.87L13.637 3.59a1.914 1.914 0 0 0-3.274 0z"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M11 6h2"/><path d="M12 17.5v.01"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M17 7L7 17"/><path d="M7 7l10 10"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7 11l5 5l5-5"/><path d="M5 20h14"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8v.01"/></symbol>
+  </svg>
+
+  <!-- Claw-scratch motif in the background -->
+  <svg class="claws" viewBox="0 0 200 260" aria-hidden="true">
+    <path d="M70 250 L150 10" />
+    <path d="M105 255 L185 25" />
+    <path d="M140 258 L200 85" />
+  </svg>
+
+  <div class="app">
+    <header class="titlebar pywebview-drag-region">
+      <div class="brand pywebview-drag-region">
+        <span class="brand-mark"><svg><use href="#i-mark"/></svg></span>
+        <span class="brand-name">League Watcher</span>
+      </div>
+      <div class="window-controls">
+        <!-- Language of window, history and phone page. Remembered for the next start (settings.json). -->
+        <div class="lang-switch" id="lang-switch" role="group" aria-label="Sprache" data-t-label="language">
+          <button class="lang-btn" type="button" data-lang="de" aria-pressed="true" title="Deutsch">DE</button>
+          <button class="lang-btn" type="button" data-lang="en" aria-pressed="false" title="English">EN</button>
+        </div>
+        <button class="win-btn" id="btn-min" type="button" aria-label="Minimieren" data-t-label="minimize"><svg><use href="#i-minus"/></svg></button>
+        <button class="win-btn win-close" id="btn-close" type="button" aria-label="Schließen" data-t-label="close"><svg><use href="#i-x"/></svg></button>
+      </div>
+    </header>
+
+    <main>
+      <!-- Shown when the website lists a newer version. Opens the website, installs nothing. -->
+      <div class="update-bar" id="update-bar" hidden>
+        <button class="update-open" id="update-open" type="button">
+          <svg aria-hidden="true"><use href="#i-download"/></svg>
+          <span class="update-text" id="update-text"></span>
+          <span class="update-cta" data-t="toWebsite">Zur Webseite</span>
+        </button>
+        <button class="update-close" id="update-close" type="button" aria-label="Hinweis ausblenden" data-t-label="hideNotice"><svg><use href="#i-x"/></svg></button>
+      </div>
+
+      <section class="status-card" aria-live="polite">
+        <div class="orb" aria-hidden="true">
+          <span class="orb-ring"></span>
+          <svg class="orb-icon"><use id="status-icon" href="#i-power"/></svg>
+        </div>
+        <div class="status-text">
+          <p class="status-label" id="status-label">Aus</p>
+          <p class="status-detail" id="status-detail">Schalte den Watcher ein, wenn du suchen willst</p>
+        </div>
+      </section>
+
+      <p class="client-line" id="client-line" data-found="false">
+        <span class="client-dot" aria-hidden="true"></span>
+        <span id="client-text">League-Client nicht gefunden</span>
+      </p>
+
+      <section class="controls">
+        <button class="toggle toggle-main" id="toggle" type="button" role="switch" aria-checked="false">
+          <span class="toggle-copy">
+            <span class="toggle-title">Watcher</span>
+            <span class="toggle-sub" id="toggle-sub">Ausgeschaltet</span>
+          </span>
+          <span class="switch" aria-hidden="true"><span class="knob"></span></span>
+        </button>
+        <button class="toggle toggle-minor" id="toggle-phone" type="button" role="switch" aria-checked="false">
+          <span class="toggle-copy">
+            <span class="toggle-title" data-t="phone">Handy</span>
+            <span class="toggle-sub" id="toggle-phone-sub">Championauswahl live auf dem Handy</span>
+          </span>
+          <span class="switch" aria-hidden="true"><span class="knob"></span></span>
+        </button>
+      </section>
+
+      <section class="phone-card" id="phone-card" data-connected="false" hidden>
+        <div class="qr-frame"><img class="qr" id="phone-qr" alt="QR-Code zum Verbinden des Handys" data-t-alt="qrAlt"></div>
+        <div class="phone-copy">
+          <p class="phone-title"><span class="phone-dot" aria-hidden="true"></span><span id="phone-title">Mit dem Handy scannen</span></p>
+          <p class="phone-hint" id="phone-hint"></p>
+          <p class="phone-url" id="phone-url"></p>
+        </div>
+      </section>
+
+      <section class="history">
+        <h2 class="section-title" data-t="history">Verlauf</h2>
+        <ol class="history-list" id="history"></ol>
+        <p class="history-empty" id="history-empty" data-t="historyEmpty">Hier erscheint, was der Watcher in dieser Sitzung tut.</p>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span data-t="localOnly">Nur lokal</span><span class="dot" aria-hidden="true"></span><span data-t="paused">Pausiert im Spiel</span>
+      <span class="dot" aria-hidden="true"></span><span id="version"></span>
+    </footer>
+
+    <!-- Notice required by Riot Games for third-party products; full wording in the sheet -->
+    <button class="legal-line" id="legal-toggle" type="button" aria-expanded="false" aria-controls="legal-sheet">
+      <span data-t="legalLine">Von Riot Games weder unterstützt noch gesponsert</span>
+      <svg aria-hidden="true"><use href="#i-info"/></svg>
+    </button>
+    <section class="legal-sheet" id="legal-sheet" aria-label="Rechtlicher Hinweis" data-t-label="legalLabel" hidden>
+      <p lang="en">League Watcher isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+      <p data-only="de">League Watcher wurde gemäß Riot Games „Rechtliches Jibber Jabber“-Richtlinie erstellt und nutzt Gedankengut in Besitz von Riot Games. Dieses Projekt wird weder von Riot Games unterstützt noch gesponsert.</p>
+      <p data-only="en" lang="en" hidden>League Watcher was created under Riot Games' “Legal Jibber Jabber” policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.</p>
+      <button class="legal-close" id="legal-close" type="button" data-t="close">Schließen</button>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

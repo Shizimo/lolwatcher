@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#150c1e">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <title>League Watcher</title>
+  <link rel="icon" href="icon.png">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="stylesheet" href="phone.css">
+</head>
+<body data-view="loading" data-tone="off">
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="neon" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#cd7dff"/>
+        <stop offset="1" stop-color="#e986ff"/>
+      </linearGradient>
+    </defs>
+    <symbol id="i-mark" viewBox="0 0 32 32">
+      <path d="M7.75 25.5 L15.25 5" /><path d="M13.25 26.5 L20.75 6" /><path d="M18.75 27 L24.25 12" />
+    </symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M7 6a7.75 7.75 0 1 0 10 0"/><path d="M12 4v8"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3v7h6l-8 11v-7H5l8-11"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3h.393a7.5 7.5 0 0 0 7.92 12.446A9 9 0 1 1 12 2.992z"/></symbol>
+    <symbol id="i-plug-off" viewBox="0 0 24 24"><path d="M16.123 16.092l-.177.177a5.81 5.81 0 1 1-8.215-8.215l.159-.159"/><path d="M4 20l3.5-3.5"/><path d="M15 4l-3.5 3.5"/><path d="M20 9l-3.5 3.5"/><path d="M3 3l18 18"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M21 21l-6-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/></symbol>
+    <symbol id="i-qr" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2"/><path d="M20 14v.01"/><path d="M14 20h2"/><path d="M18 18h2v2"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 9v4"/><path d="M12 16v.01"/><path d="M10.363 3.591L2.257 17.125a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636-2.87L13.637 3.59a1.914 1.914 0 0 0-3.274 0z"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 10h14l-4-4"/><path d="M17 14H3l4 4"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9l6 6l6-6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M17 7L7 17"/><path d="M7 7l10 10"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2-3v-3a7 7 0 0 1 4-6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/></symbol>
+    <symbol id="i-bell-off" viewBox="0 0 24 24"><path d="M9.35 5.35c.21-.13.43-.25.65-.35a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3"/><path d="M17 17h-13a4 4 0 0 0 2-3v-3a7 7 0 0 1 1.28-3.73"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/><path d="M3 3l18 18"/></symbol>
+  </svg>
+
+  <svg class="claws" viewBox="0 0 200 260" aria-hidden="true">
+    <path d="M70 250 L150 10" /><path d="M105 255 L185 25" /><path d="M140 258 L200 85" />
+  </svg>
+
+  <header class="top">
+    <div class="brand">
+      <span class="brand-mark"><svg><use href="#i-mark"/></svg></span>
+      <span class="brand-name">League Watcher</span>
+    </div>
+    <div class="top-end">
+      <button class="bell" id="bell" type="button" aria-pressed="false" aria-label="Benachrichtigung einschalten" data-t-label="alertTurnOn"><svg><use id="bell-icon" href="#i-bell-off"/></svg></button>
+      <p class="conn" id="conn" data-state="wait"><span class="conn-dot" aria-hidden="true"></span><span id="conn-text" data-t="connecting">Verbinde</span></p>
+    </div>
+  </header>
+
+  <main>
+    <!-- Pairing, errors, and every status outside champ select -->
+    <section class="screen screen-message" id="screen-message" aria-live="polite">
+      <div class="orb" aria-hidden="true">
+        <span class="orb-ring"></span>
+        <svg class="orb-icon"><use id="msg-icon" href="#i-bolt"/></svg>
+      </div>
+      <h1 class="msg-title" id="msg-title" data-t="connecting">Verbinde</h1>
+      <p class="msg-text" id="msg-text" data-t="moment">Einen Moment.</p>
+    </section>
+
+    <!-- Outside champ select: invitations and own lobby -->
+    <section class="screen screen-lobby" id="screen-lobby">
+      <div class="mini-status">
+        <div class="orb orb-small" aria-hidden="true">
+          <span class="orb-ring"></span>
+          <svg class="orb-icon"><use id="lobby-icon" href="#i-bolt"/></svg>
+        </div>
+        <div class="mini-copy">
+          <p class="mini-title" id="lobby-title">Bereit</p>
+          <p class="mini-text" id="lobby-text"></p>
+        </div>
+      </div>
+
+      <section id="invites-wrap" hidden>
+        <h2 class="section-title" data-t="invites">Einladungen</h2>
+        <div class="invites" id="invites"></div>
+      </section>
+
+      <section id="lobby-wrap" hidden>
+        <h2 class="section-title" data-t-first="yourLobby">Deine Lobby <span id="lobby-meta"></span></h2>
+        <div class="lobby-card">
+          <div class="lobby-head">
+            <p class="lobby-queue" id="lobby-queue"></p>
+            <button class="chip-btn" id="mode-btn" type="button" aria-expanded="false" data-t="mode">Modus</button>
+            <button class="chip-btn chip-danger" id="leave-btn" type="button" data-t="leave">Verlassen</button>
+          </div>
+          <div class="roles" id="roles" hidden>
+            <p class="role-label" data-t="role1">Erste Rolle</p>
+            <div class="role-chips" id="role-first"></div>
+            <p class="role-label" data-t="role2">Zweite Rolle</p>
+            <div class="role-chips" id="role-second"></div>
+          </div>
+          <button class="search-btn" id="search-btn" type="button">Suche starten</button>
+          <p class="lobby-note" id="lobby-note"></p>
+        </div>
+      </section>
+
+      <section id="modes-wrap" hidden>
+        <h2 class="section-title" id="modes-title">Lobby erstellen</h2>
+        <div class="modes" id="modes"></div>
+      </section>
+
+      <section id="friends-wrap" hidden>
+        <h2 class="section-title" data-t-first="inviteFriends">Freunde einladen <span id="friends-meta"></span></h2>
+        <div class="friends" id="friends"></div>
+        <p class="friends-empty" id="friends-empty" data-t="noFriends" hidden>Gerade ist kein Freund in League online.</p>
+      </section>
+    </section>
+
+    <!-- Champ select -->
+    <section class="screen screen-cs" id="screen-cs">
+      <div class="phasebar">
+        <div class="phase-copy">
+          <p class="phase-label" id="phase-label">Championauswahl</p>
+          <p class="turn" id="turn"></p>
+        </div>
+        <p class="timer" id="timer">0:00</p>
+      </div>
+
+      <div class="teams">
+        <ol class="team team-mine" id="team-mine" aria-label="Dein Team" data-t-label="teamMine"></ol>
+        <ol class="team team-theirs" id="team-theirs" aria-label="Gegner" data-t-label="teamTheirs"></ol>
+      </div>
+
+      <div class="bans" id="bans">
+        <div class="ban-row" id="bans-mine"></div>
+        <span class="bans-label">Bans</span>
+        <div class="ban-row ban-row-theirs" id="bans-theirs"></div>
+      </div>
+
+      <section class="spellbox" id="spellbox" hidden>
+        <h2 class="section-title" data-t-first="yourSpells">Deine Zauber <span id="spell-hint">Platz antippen zum Ändern</span></h2>
+        <div class="spell-slots">
+          <button class="spell-slot" id="spell-slot-0" type="button" aria-expanded="false">
+            <span class="spell-key">D</span><span class="spell-pic"></span><span class="spell-name"></span>
+          </button>
+          <button class="spell-swap" id="spell-swap" type="button" aria-label="D und F tauschen" data-t-label="swapDF"><svg><use href="#i-swap"/></svg></button>
+          <button class="spell-slot" id="spell-slot-1" type="button" aria-expanded="false">
+            <span class="spell-key">F</span><span class="spell-pic"></span><span class="spell-name"></span>
+          </button>
+        </div>
+        <div class="spell-choices" id="spell-choices" hidden></div>
+      </section>
+
+      <section class="runebox" id="runebox" hidden>
+        <h2 class="section-title" data-t-first="runePage">Runenseite <span id="rune-hint">Antippen zum Wechseln</span></h2>
+        <button class="rune-row rune-current" id="rune-current" type="button" aria-expanded="false"></button>
+        <div class="rune-list" id="rune-list" hidden></div>
+      </section>
+
+      <section class="bench" id="bench-wrap" hidden>
+        <h2 class="section-title" data-t-first="bench">Bank <span data-t="benchHint">Tippen zum Tauschen</span></h2>
+        <div class="bench-row" id="bench"></div>
+        <p class="bench-empty" id="bench-empty" data-t="benchEmpty">Die Bank ist leer.</p>
+      </section>
+
+      <section class="picker" id="picker" hidden>
+        <label class="search">
+          <svg><use href="#i-search"/></svg>
+          <input id="search" type="search" placeholder="Champion suchen" data-t-ph="searchPh" autocomplete="off"
+                 autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+          <button class="search-clear" id="search-clear" type="button" aria-label="Suche leeren" data-t-label="clearSearch" hidden><svg><use href="#i-x"/></svg></button>
+        </label>
+        <div class="grid" id="grid"></div>
+        <p class="grid-empty" id="grid-empty" data-t="noneFound" hidden>Kein Champion gefunden.</p>
+      </section>
+    </section>
+  </main>
+
+  <footer class="lockbar" id="lockbar" hidden>
+    <span class="portrait sel-portrait" id="sel-portrait"></span>
+    <div class="sel-copy">
+      <p class="sel-name" id="sel-name">Kein Champion</p>
+      <p class="sel-sub" id="sel-sub">Tippe einen Champion an</p>
+    </div>
+    <button class="lock-btn" id="lock" type="button" disabled>Festlegen</button>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="assertive"></div>
+
+  <script src="phone.js"></script>
+</body>
+</html>

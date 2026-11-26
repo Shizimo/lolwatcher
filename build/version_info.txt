@@ -1,0 +1,36 @@
+﻿VSVersionInfo(
+  ffi=FixedFileInfo(
+    filevers=(1, 11, 2, 0),
+    prodvers=(1, 11, 2, 0),
+    mask=0x3f, flags=0x0, OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)
+  ),
+  kids=[
+    StringFileInfo([
+      StringTable('040704B0', [
+        StringStruct('CompanyName', 'Twitchi'),
+        StringStruct('FileDescription', 'League Watcher'),
+        StringStruct('FileVersion', '1.11.2'),
+        StringStruct('InternalName', 'League Watcher'),
+        StringStruct('OriginalFilename', 'League Watcher.exe'),
+        StringStruct('ProductName', 'League Watcher'),
+        StringStruct('ProductVersion', '1.11.2'),
+        StringStruct('LegalCopyright', 'Twitchi')
+      ])
+    ]),
+    VarFileInfo([VarStruct('Translation', [0x0407, 1200])])
+  ]
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
