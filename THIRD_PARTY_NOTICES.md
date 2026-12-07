@@ -35,12 +35,16 @@ SOFTWARE.
 
 ### Sounds
 
-`ui/phone/match.mp3` and `ui/phone/turn.mp3` were generated with ElevenLabs (https://elevenlabs.io).
+`ui/phone/match.mp3` and `ui/phone/turn.mp3` were generated with ElevenLabs (https://elevenlabs.io). They are
+not covered by the MIT license. They are part of League Watcher and may be passed on together with it. Under
+ElevenLabs' terms they must not be offered, sold or licensed on their own, as separate audio files or as part
+of a collection of sounds.
 
 ## Not in this repository, but in the installer
 
 The installer is built with PyInstaller and bundles Python and these packages from PyPI. The exact versions
-are in `constraints.txt`. Each package ships its license text in its distribution on PyPI.
+are in `constraints.txt`. The installer puts their license texts into the folder `licenses` next to the app
+(`tools/collect_licenses.py` collects them during the build).
 
 | Package | License | Project |
 |---|---|---|
@@ -58,7 +62,8 @@ are in `constraints.txt`. Each package ships its license text in its distributio
 
 pywebview includes the Microsoft Edge WebView2 SDK libraries (`WebView2Loader.dll`,
 `Microsoft.Web.WebView2.Core.dll`, `Microsoft.Web.WebView2.WinForms.dll`), which are under Microsoft's
-WebView2 SDK license.
+WebView2 SDK license. Its text and notices are in `build/licenses/`, taken from the NuGet package
+`Microsoft.Web.WebView2` 1.0.3856.49.
 
 ## Used only for building
 

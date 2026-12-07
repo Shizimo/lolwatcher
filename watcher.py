@@ -26,7 +26,7 @@ from pathlib import Path
 
 from texts import DD_LOCALE, LANGS, local, system_language, text, token
 
-VERSION = "1.11.2"
+VERSION = "1.11.3"
 # Update notice: the app only reads this file and compares locally. It sends nothing about itself
 # (no version, no id) and never downloads or installs anything. UPDATE_PAGE is what the notice opens.
 UPDATE_HOSTS = ("lolwatcher.com", "www.lolwatcher.com")

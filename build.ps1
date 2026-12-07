@@ -33,6 +33,9 @@ Write-Host '1/3 Grafiken' -ForegroundColor DarkMagenta
 Write-Host '2/3 App packen (PyInstaller)' -ForegroundColor DarkMagenta
 & $python -m PyInstaller build\league_watcher.spec --noconfirm --clean --distpath dist --workpath build\work --log-level WARN
 if ($LASTEXITCODE -ne 0) { throw 'PyInstaller fehlgeschlagen' }
+# License texts of the bundled parts, into the folder "licenses" next to the app
+& $python tools\collect_licenses.py 'dist\League Watcher\licenses'
+if ($LASTEXITCODE -ne 0) { throw 'Lizenztexte konnten nicht gesammelt werden' }
 
 Write-Host '3/3 Installer (Inno Setup)' -ForegroundColor DarkMagenta
 & $iscc /Q "/DAppVersion=$semver" build\installer.iss

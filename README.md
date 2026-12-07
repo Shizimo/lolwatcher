@@ -58,7 +58,9 @@ Other things the app deliberately does not do: it does not touch the running gam
 files and does not read memory. The only action it takes on its own is accepting the match. Everything else
 happens only when you tap it on the phone, and only what a click in the client could do as well.
 
-This is not an official Riot tool. Use it at your own risk.
+This is not an official Riot tool. The app is still in development. It has been submitted to Riot Games for
+review in the Developer Portal; that review is not finished and Riot has not approved the app. Use it at your
+own risk.
 
 ## Build from source
 
@@ -95,8 +97,8 @@ talks to the real one.
 | `texts.py` | German and English texts of the engine and the phone server |
 | `ui/` | The window (HTML, CSS, JS), `ui/phone/` is the phone page |
 | `assets/` | App icon |
-| `tools/` | Builds the icon and the installer artwork, `phone_demo.py` simulates a League client |
-| `build/` | PyInstaller spec, Inno Setup script, version resource |
+| `tools/` | Builds the icon and the installer artwork, collects the license texts for the installer, `phone_demo.py` simulates a League client |
+| `build/` | PyInstaller spec, Inno Setup script, version resource, license texts that no package brings along |
 | `build.ps1` | Builds everything up to the installer |
 
 ## Releases
@@ -107,14 +109,15 @@ carries the installer and its SHA-256 checksum.
 
 ## Contributing
 
-Bug reports are welcome as issues. Development happens in a private working repository, and this repository
-is exported from it once per release. A pull request therefore cannot be merged here directly. A change that
+Bug reports and suggestions are welcome as issues. Development happens in a private working repository, and
+this repository is exported from it once per release. Pull requests are therefore switched off. A change that
 is taken over shows up with the next release.
 
 ## License
 
 The source code is under the [MIT license](LICENSE). Third-party parts are listed in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); the two notification sounds are not under the MIT license,
+see there. The installed app carries all license texts in its folder `licenses`.
 
 League Watcher isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
 

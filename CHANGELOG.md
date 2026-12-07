@@ -2,6 +2,15 @@
 
 Versions before 1.11.2 were not published as source code.
 
+## 1.11.3
+
+- The installed app now carries the license texts of everything it bundles (Python, the packages, Microsoft's
+  WebView2 libraries, Tabler Icons) in the folder `licenses` next to the app.
+- The two notification sounds are named as not being under the MIT license: they belong to the app and must
+  not be passed on as separate audio files.
+- README: the app is in development and has been submitted to Riot Games for review; Riot has not approved it.
+- The app itself behaves as before.
+
 ## 1.11.2
 
 - Phone: a tap on **Lock in** or **Ban** now names the turn it was meant for. If your turn has changed in the

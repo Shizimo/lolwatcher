@@ -79,6 +79,7 @@ Source: "..\dist\League Watcher\*"; DestDir: "{app}"; Flags: ignoreversion recur
 [InstallDelete]
 ; Remove files from older versions before copying the new build
 Type: filesandordirs; Name: "{app}\_internal"
+Type: filesandordirs; Name: "{app}\licenses"
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; AppUserModelID: "TFRCommunity.LeagueWatcher"
