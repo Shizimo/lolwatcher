@@ -2,6 +2,17 @@
 
 Versions before 1.11.2 were not published as source code.
 
+## 1.12.0
+
+- The **Watcher** switch now only means "accept matches automatically". A tooltip on the switch says so. The
+  app connects to the League client right from the start, so the phone works without it.
+- Phone: with the Watcher off, "Match found" shows **Accept** and **Decline**. With the bell on, the phone
+  plays its sound and (on Android) vibrates as before.
+- Phone: after the game, **Play again** takes you back to the lobby of the same mode, once the client shows
+  the result.
+- Fixed: in ARAM and ARAM: Mayhem the phone showed every champion instead of your 2-3 champion cards. It now
+  reads the cards from the client's own list and offers only those.
+
 ## 1.11.3
 
 - The installed app now carries the license texts of everything it bundles (Python, the packages, Microsoft's

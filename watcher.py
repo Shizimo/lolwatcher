@@ -26,7 +26,7 @@ from pathlib import Path
 
 from texts import DD_LOCALE, LANGS, local, system_language, text, token
 
-VERSION = "1.11.3"
+VERSION = "1.12.0"
 # Update notice: the app only reads this file and compares locally. It sends nothing about itself
 # (no version, no id) and never downloads or installs anything. UPDATE_PAGE is what the notice opens.
 UPDATE_HOSTS = ("lolwatcher.com", "www.lolwatcher.com")
@@ -46,7 +46,7 @@ FALLBACK_INSTALLS = [Path(r"C:\Riot Games\League of Legends")]
 HISTORY_MAX = 30
 
 TICK_ACTIVE = 0.5         # seconds between client checks while waiting
-TICK_IDLE = 2.0           # off, no client, or sleeping
+TICK_IDLE = 2.0           # no client, or sleeping
 SLEEP_NO_GAME_TIMEOUT = 180  # wake up if the game process never appeared
 
 GAME_PHASES = {"GameStart", "InProgress", "Reconnect"}
@@ -54,6 +54,11 @@ NO_RUNE_MODES = {"CHERRY", "STRAWBERRY"}  # Arena, Swarm: no rune pages in champ
 PAGES_REFRESH = 10        # seconds between rune page reads while a phone is connected
 LOCK_CONFIRM_PAUSES = (0, 0.15, 0.3, 0.5)  # seconds before each look at the client after a lock-in or ban
 LOBBY_PHASES = {"None", "Lobby", "Matchmaking"}  # phone sees invitations / lobby here
+# After the game (game process gone): the phone offers "play again", which the client accepts once the
+# result screens are up (PreEndOfGame, EndOfGame)
+POST_GAME_PHASES = {"WaitingForStats", "PreEndOfGame", "EndOfGame"}
+PLAY_AGAIN_PHASES = {"PreEndOfGame", "EndOfGame"}
+CARDS_RETRY = 1.0         # seconds between looks for the ARAM cards while the client lists none yet
 LOBBY_REFRESH = 1.5       # seconds between lobby reads while a phone is connected
 FRIENDS_REFRESH = 4       # seconds between friend list reads (only inside a lobby)
 MODES_REFRESH = 600       # seconds between reads of the available game modes
@@ -325,9 +330,10 @@ class Watcher:
         self._thread = threading.Thread(target=self._run, name="watcher", daemon=True)
         self._update_thread = threading.Thread(target=self._update_loop, name="update", daemon=True)
         self._update = ""                      # newer version on the website ("" = none known)
-        self._enabled = False                  # app always starts switched off
+        self._enabled = False                  # Watcher switch = accept matches automatically, off at start
         self._client = False                   # League client process running (process list only)
-        self._status = "off"
+        self._status = "connecting"
+        self._ready_response = ""              # my answer to the ready check: "None", "Accepted", "Declined"
         self._detail = 0                       # champion id of my champion in champ select (0 = none)
         self._history: list[dict] = []         # {"time", "key", "args", "kind"}: put into words when shown
         self._catalogs: dict[str, dict] = {}   # language -> champion data (load_catalog)
@@ -335,8 +341,8 @@ class Watcher:
         self._phone_active = False
         self._session: dict | None = None
         self._session_at = 0.0
-        # pickable/bannable champion ids and the game mode (None = not asked yet)
-        self._choices: dict = {"pick": [], "ban": [], "at": 0.0, "mode": None, "pages": None, "pages_at": 0.0}
+        # pickable/bannable champion ids, ARAM cards and the game mode (None = not asked yet)
+        self._choices: dict = _empty_choices()
         # phone outside champ select: invitations and own lobby (only read while a phone is connected)
         self._phase = ""                       # last gameflow phase from the client
         self._lobby: dict = {"invites": [], "lobby": None, "at": 0.0}
@@ -363,6 +369,8 @@ class Watcher:
             self._update_thread.join(timeout=0.5)  # daemon: a request still in flight ends with the process
 
     def set_enabled(self, enabled: bool):
+        """The Watcher switch: accept found matches automatically. The connection to the client does not
+        depend on it (since 1.12.0): with the switch off the phone can accept or decline."""
         with self._lock:
             if self._enabled == enabled:
                 return
@@ -459,7 +467,9 @@ class Watcher:
             self._status, self._detail = status, detail
             if status != "champ_select":
                 self._session = None
-                self._choices = {"pick": [], "ban": [], "at": 0.0, "mode": None, "pages": None, "pages_at": 0.0}
+                self._choices = _empty_choices()
+            if status != "ready":
+                self._ready_response = ""
             if status not in ("waiting", "queue"):
                 self._lobby = {"invites": [], "lobby": None, "at": 0.0}
         if changed:
@@ -480,6 +490,10 @@ class Watcher:
         self._accepted_this_check = False
 
     def _run(self):
+        # Until the first look at the client: what the process list says (the catalog may take a moment)
+        client = bool(running_processes(CLIENT_EXES))
+        self._set_client(client)
+        self._set("connecting" if client else "no_client")
         if not self._load_catalog(self._lang)["champions"]:
             self._event("ev.no_data", "warn")
             self._publish()
@@ -529,7 +543,7 @@ class Watcher:
                 self._sleep_saw_game = False
                 self._reset_round()
                 self._event("ev.game_over", "system")
-                self._set("off" if not self._enabled else "waiting")
+                self._set("waiting")
                 return TICK_IDLE  # give the client a moment before the next request
             return TICK_IDLE
 
@@ -537,12 +551,7 @@ class Watcher:
         if game:
             return self._enter_sleep(saw_game=True)
 
-        # 3) Switched off: no client requests at all.
-        if not self._enabled:
-            self._set("off")
-            return TICK_IDLE
-
-        # 4) Talk to the client.
+        # 3) Talk to the client (from app start on: the Watcher switch only decides about accepting).
         code, phase = lcu("GET", "/lol-gameflow/v1/gameflow-phase")
         if code == 0:
             # Client process up but API not ready yet (still starting) vs. not running at all
@@ -583,10 +592,15 @@ class Watcher:
         return TICK_IDLE
 
     def _handle_ready_check(self):
+        """Watcher on: accept at once. Off: only remember my answer so far, the phone shows the buttons."""
         _, rc = lcu("GET", "/lol-matchmaking/v1/ready-check")
         if not rc or rc.get("state") != "InProgress":
             return
-        if rc.get("playerResponse") == "None":
+        response = rc.get("playerResponse") or ""
+        with self._lock:
+            self._ready_response = response
+            auto = self._enabled
+        if auto and response == "None":
             code, _ = lcu("POST", "/lol-matchmaking/v1/ready-check/accept")
             if 200 <= code < 300 and not self._accepted_this_check:
                 self._accepted_this_check = True
@@ -613,12 +627,14 @@ class Watcher:
     # no-contact rule for loading screen and game is never touched.
 
     def _store_session(self, s: dict):
+        now = time.time()
         with self._lock:
-            self._session, self._session_at = s, time.time()
+            self._session, self._session_at = s, now
             phone = self._phone_active
-            stale = time.time() - self._choices["at"] > 5
+            stale = now - self._choices["at"] > 5
             need_mode = self._choices["mode"] is None
-            pages_stale = time.time() - self._choices["pages_at"] > PAGES_REFRESH
+            pages_stale = now - self._choices["pages_at"] > PAGES_REFRESH
+            cards_due = now - self._choices["cards_at"] > (5 if self._choices["cards"] else CARDS_RETRY)
         if not phone:
             return
         if pages_stale:
@@ -631,12 +647,22 @@ class Watcher:
                 if self._session is not None:
                     self._choices["mode"] = mode
         # Owned/free champions only matter if the phone may pick or ban
-        if stale and _my_open_actions(s):
+        actions = _my_open_actions(s)
+        if stale and actions:
             _, pick = lcu("GET", "/lol-champ-select/v1/pickable-champion-ids")
             _, ban = lcu("GET", "/lol-champ-select/v1/bannable-champion-ids")
             with self._lock:
                 if self._session is not None:
                     self._choices.update(pick=pick or [], ban=ban or [], at=time.time())
+        # ARAM and Mayhem start with 2-3 champion cards per player. The session does not name them and
+        # the pickable list holds every owned champion: the cards have a list of their own. It can still
+        # be empty right after champ select opens, so it is looked at again every second until it is there.
+        if cards_due and s.get("benchEnabled") and any(a.get("type") == "pick" for a in actions):
+            code, raw = lcu("GET", "/lol-lobby-team-builder/champ-select/v1/subset-champion-list")
+            cards = _champion_ids(raw) if code == 200 else []
+            with self._lock:
+                if self._session is not None:
+                    self._choices.update(cards=cards, cards_at=time.time())
 
     def champion_catalog(self, lang: str | None = None) -> dict:
         """Names and image ids for the phone (Data Dragon version, champions, spells). "lang" is the
@@ -662,6 +688,7 @@ class Watcher:
                 "client": self._client,
                 "status": self._status,
                 "detail": self._detail,
+                "ready": self._ready_response if self._status == "ready" else "",
                 "champ_select": None,
                 "lobby": None,
             }
@@ -670,6 +697,8 @@ class Watcher:
                 own = self._lobby["lobby"]
                 view["lobby"] = {
                     "phase": self._phase,
+                    "post_game": self._phase in POST_GAME_PHASES,
+                    "play_again": self._phase in PLAY_AGAIN_PHASES,
                     "invites": [{**i, "from": loc(i["from"]), "queue": loc(i["queue"])} for i in self._lobby["invites"]],
                     "modes": ([{**m, "group": loc(m["group"])} for m in self._modes["list"]]
                               if self._phase in ("None", "Lobby") else []),
@@ -703,8 +732,6 @@ class Watcher:
     def _champ_select_ready(self) -> str:
         """Empty string if the phone may act now, otherwise the reason (in the app's language)."""
         with self._lock:
-            if not self._enabled:
-                return self._t("err.watcher_off")
             if self._status != "champ_select" or self._sleep_since is not None or self._session is None:
                 return self._t("err.no_cs")
         if game_running():
@@ -737,6 +764,10 @@ class Watcher:
             return False, self._t("err.nothing")
         if action is not None and target.get("id") != action:
             return False, self._t("err.turn_changed")
+        with self._lock:
+            cards = list(self._choices["cards"])
+        if cards and target.get("type") == "pick" and int(champ or 0) not in cards:
+            return False, self._t("err.not_card")
         if lock and not (current and target is current):
             return False, self._t("err.not_turn")
         if not champ:
@@ -972,8 +1003,6 @@ class Watcher:
     def _lobby_ready(self, phases: set) -> str:
         """Empty string if the phone may act in the lobby now, otherwise the reason (in the app's language)."""
         with self._lock:
-            if not self._enabled:
-                return self._t("err.watcher_off")
             if self._sleep_since is not None or self._status not in ("waiting", "queue"):
                 return self._t("err.not_now")
             phase = self._phase
@@ -982,6 +1011,41 @@ class Watcher:
         if phase not in phases:
             return self._t("err.not_now")
         return ""
+
+    def phone_ready(self, accept: bool) -> tuple[bool, str]:
+        """Accept or decline the found match (only when tapped on the phone, Watcher switch off or on)."""
+        with self._lock:
+            if self._sleep_since is not None or self._status != "ready":
+                return False, self._t("err.no_ready")
+            response = self._ready_response
+        if game_running():
+            return False, self._t("err.game_running")
+        if response in ("Accepted", "Declined"):
+            return False, self._t("err.ready_done")
+        code, _ = lcu("POST", "/lol-matchmaking/v1/ready-check/" + ("accept" if accept else "decline"))
+        if not 200 <= code < 300:
+            return False, self._refused(code)
+        with self._lock:
+            self._ready_response = "Accepted" if accept else "Declined"
+            if accept:
+                self._accepted_this_check = True  # the automatic accept has nothing left to do
+        self._event("ev.phone_accept" if accept else "ev.phone_decline", "phone")
+        self._publish()
+        return True, ""
+
+    def phone_play_again(self) -> tuple[bool, str]:
+        """After the game: back into the lobby of the same mode, like "Play again" in the client."""
+        reason = self._lobby_ready(PLAY_AGAIN_PHASES)
+        if reason:
+            return False, reason
+        code, _ = lcu("POST", "/lol-lobby/v2/play-again")
+        if not 200 <= code < 300:
+            return False, self._refused(code)
+        self._event("ev.phone_again", "phone")
+        self._publish()
+        with self._lock:
+            self._lobby["at"] = 0.0
+        return True, ""
 
     def phone_invite(self, invite_id: str, accept: bool) -> tuple[bool, str]:
         """Accept or decline one pending invitation (only when tapped on the phone)."""
@@ -1114,6 +1178,22 @@ class Watcher:
 POSITIONS = {"top": "Top", "jungle": "Jungle", "middle": "Mid", "bottom": "Bot", "utility": "Support"}
 
 
+def _empty_choices() -> dict:
+    """What the phone may choose from in champ select, before anything is read."""
+    return {"pick": [], "ban": [], "at": 0.0, "cards": [], "cards_at": 0.0,
+            "mode": None, "pages": None, "pages_at": 0.0}
+
+
+def _champion_ids(raw) -> list[int]:
+    """Champion ids from a list of numbers (or of objects carrying "championId")."""
+    out = []
+    for item in raw if isinstance(raw, list) else []:
+        cid = item.get("championId") if isinstance(item, dict) else item
+        if isinstance(cid, int) and not isinstance(cid, bool) and cid > 0:
+            out.append(cid)
+    return out
+
+
 def _my_open_actions(s: dict | None) -> list[dict]:
     if not s:
         return []
@@ -1194,6 +1274,8 @@ def _champ_select_view(s: dict, fetched_at: float, choices: dict) -> dict:
         "spells": {"mine": me["spells"] if me else [0, 0]},  # allowed/editable: phone_view
         "pickable": choices.get("pick") or [],
         "bannable": choices.get("ban") or [],
+        # ARAM / Mayhem: the 2-3 champion cards of my open pick (empty in every other champ select)
+        "cards": (choices.get("cards") or []) if action and action["type"] == "pick" else [],
     }
 
 

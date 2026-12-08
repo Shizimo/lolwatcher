@@ -5,11 +5,13 @@ select on your phone.
 
 Download and live demo: **https://lolwatcher.com**
 
-- **Accepts matches:** accepts the ready check in every game mode.
+- **Accepts matches:** with the **Watcher** switched on, it accepts the ready check in every game mode. With it
+  off, you accept or decline yourself, on your phone or in the client.
 - **Sleeps in game:** from the loading screen on, the app has no connection to the League client at all. After
   the game it wakes up and waits for the next match.
 - **Phone (optional):** watch champ select live on your phone, search, pre-pick, lock in and ban champions,
-  change summoner spells and the rune page, swap from the bench in ARAM, create a lobby and invite friends.
+  change summoner spells and the rune page, choose your card and swap from the bench in ARAM, create a lobby
+  and invite friends, accept the match, and "play again" after the game.
   The phone opens a page in its browser, no app to install.
 
 The app comes in German and English.
@@ -29,9 +31,10 @@ The League client has a local interface (the "LCU API") that its own user interf
 client core. It is only reachable on your own PC at `https://127.0.0.1:<port>`. The port and a password that
 changes on every client start are in the file `lockfile` in the League folder.
 
-While the watcher is switched on, the app asks the client for its phase twice a second:
+From the start the app asks the client for its phase twice a second:
 
-- **Ready check:** it sends "accept", the same as clicking the button.
+- **Ready check:** with the Watcher switched on, it sends "accept", the same as clicking the button. With it
+  off, it waits for your tap on the phone (or your click in the client).
 - **Champ select:** it reads your champion for the display. It changes nothing on its own.
 - **Loading screen and game:** it stops every request to the client. It then only reads the names in the
   Windows process list every two seconds until `League of Legends.exe` has ended.
@@ -55,7 +58,8 @@ new on every start of the app. Without it nobody in the network can trigger anyt
 There is no account, no server of ours in between, no telemetry.
 
 Other things the app deliberately does not do: it does not touch the running game, does not change game
-files and does not read memory. The only action it takes on its own is accepting the match. Everything else
+files and does not read memory. The only action it takes on its own is accepting the match, and only with the
+Watcher switched on. Everything else
 happens only when you tap it on the phone, and only what a click in the client could do as well.
 
 This is not an official Riot tool. The app is still in development. It has been submitted to Riot Games for

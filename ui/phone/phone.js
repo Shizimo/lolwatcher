@@ -11,7 +11,6 @@ const CDN = "https://ddragon.leagueoflegends.com/cdn";
 const TEXT = {
   de: {
     status: {
-      off:          ["Watcher ist aus", "Schalte den Watcher am PC ein, dann siehst du hier die Championauswahl."],
       no_client:    ["Kein Client",     "Starte League of Legends am PC."],
       connecting:   ["Verbinde",        "Der League-Client startet noch."],
       waiting:      ["Bereit",          "Starte die Suche im Client. Die Championauswahl erscheint hier von selbst."],
@@ -20,6 +19,11 @@ const TEXT = {
       champ_select: ["Championauswahl", "Lade die Auswahl."],
       sleeping:     ["Im Spiel",        "Der Watcher schläft, bis das Spiel vorbei ist. Viel Glück!"],
     },
+    acceptManual: "Wird ein Match gefunden, nimmst du es hier an.",
+    readyAsk: "Nimm das Match an oder lehne es ab.", readyAccepted: "Angenommen. Warte auf die anderen.",
+    readyDeclined: "Abgelehnt.",
+    gameOver: "Spiel vorbei", statsWait: "Das Ergebnis wird berechnet.",
+    againText: "Zurück in die Lobby, gleicher Modus.", playAgain: "Nochmal spielen",
     phases: { PLANNING: "Planung", BAN_PICK: "Bannen und Wählen", FINALIZATION: "Letzte Vorbereitung", GAME_STARTING: "Spiel startet" },
     connecting: "Verbinde", moment: "Einen Moment.", connected: "Verbunden", disconnected: "Getrennt",
     notConnected: "Nicht verbunden", scanTitle: "QR-Code scannen",
@@ -62,7 +66,6 @@ const TEXT = {
   },
   en: {
     status: {
-      off:          ["Watcher is off",  "Switch the Watcher on at the PC, then champ select shows up here."],
       no_client:    ["No client",       "Start League of Legends on the PC."],
       connecting:   ["Connecting",      "The League client is still starting."],
       waiting:      ["Ready",           "Start the queue in the client. Champ select shows up here by itself."],
@@ -71,6 +74,11 @@ const TEXT = {
       champ_select: ["Champ select",    "Loading champ select."],
       sleeping:     ["In game",         "The Watcher sleeps until the game is over. Good luck!"],
     },
+    acceptManual: "When a match is found, you accept it here.",
+    readyAsk: "Accept the match or decline it.", readyAccepted: "Accepted. Waiting for the others.",
+    readyDeclined: "Declined.",
+    gameOver: "Game over", statsWait: "The result is being calculated.",
+    againText: "Back to the lobby, same mode.", playAgain: "Play again",
     phases: { PLANNING: "Planning", BAN_PICK: "Bans and picks", FINALIZATION: "Final preparation", GAME_STARTING: "Game starting" },
     connecting: "Connecting", moment: "One moment.", connected: "Connected", disconnected: "Disconnected",
     notConnected: "Not connected", scanTitle: "Scan the QR code",
@@ -113,7 +121,6 @@ const TEXT = {
   },
 };
 const STATUS = {
-  off:          { icon: "i-power",    tone: "off" },
   no_client:    { icon: "i-plug-off", tone: "warn" },
   connecting:   { icon: "i-plug-off", tone: "warn" },
   waiting:      { icon: "i-bolt",     tone: "active" },
@@ -178,6 +185,7 @@ const busyInvites = new Set();
 const busyFriends = new Set();
 let modesOpen = false;       // "change mode" list unfolded inside a lobby
 let lobbyBusy = false;       // create / change / leave in progress
+let answerBusy = false;      // accept / decline / play again sent, waiting for the PC
 let tiles = new Map();       // id -> tile element
 let gridKind = "";
 
@@ -239,13 +247,29 @@ function setConn(state, text) {
   $("conn-text").textContent = text;
 }
 
-function message(title, text, icon, tone) {
+// buttons: [[label, primary, onClick, disabled]] below the text (match found, game over), else none
+function message(title, text, icon, tone, buttons = []) {
   document.body.dataset.view = "message";
   document.body.dataset.tone = tone;
   $("msg-title").textContent = title;
   $("msg-text").textContent = text;
   $("msg-icon").setAttribute("href", "#" + icon);
   $("lockbar").hidden = true;
+  const box = $("msg-actions");
+  box.hidden = !buttons.length;
+  box.classList.toggle("single", buttons.length === 1);
+  const sig = JSON.stringify(buttons.map(([label, primary, , disabled]) => [label, primary, disabled]));
+  if (box.dataset.sig === sig) return;
+  box.dataset.sig = sig;
+  box.replaceChildren(...buttons.map(([label, primary, onClick, disabled]) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn " + (primary ? "btn-primary" : "btn-ghost");
+    b.textContent = label;
+    b.disabled = !!disabled;
+    b.addEventListener("click", onClick);
+    return b;
+  }));
 }
 
 // ---- talking to the PC ----------------------------------------------------
@@ -516,7 +540,7 @@ document.addEventListener("visibilitychange", () => {
 // Match found: the ready check appeared (or champ select began without one being seen).
 // My turn: an action of mine became due (ban, pick, ARAM card).
 function watchForSignals(v) {
-  const status = v.enabled ? v.status : "off";
+  const status = v.status;
   const a = status === "champ_select" && v.champ_select ? v.champ_select.action : null;
   const turn = a && a.active ? `${a.id}:${a.type}` : "";
   if (lastStatus !== null) {
@@ -543,20 +567,71 @@ function render(v) {
     if (!streamCtrl) setConn("bad", T.disconnected); else setConn("ok", T.connected);
   }
   if (catalog && v.lang && catalog.lang && catalog.lang !== v.lang) refreshCatalog();
-  if (v.status === "champ_select" && v.enabled && v.champ_select) return renderChampSelect(v.champ_select);
+  if (v.status === "champ_select" && v.champ_select) return renderChampSelect(v.champ_select);
   selected = 0;
   spellSlot = -1;
   spellsLocal = null;
   runesOpen = false;
   runeLocal = 0;
-  const lb = v.enabled ? v.lobby : null;
+  const lb = v.lobby;
+  if (lb && lb.post_game) return renderPostGame(lb);
   if (lb && (lb.invites.length || lb.lobby || (lb.modes || []).length)) return renderLobby(v, lb);
   rolesLocal = null;
-  const key = v.enabled && STATUS[v.status] ? v.status : "off";
+  if (v.status === "ready") return renderReady(v);
+  const key = STATUS[v.status] ? v.status : "connecting";
   const s = STATUS[key];
   let [title, text] = T.status[key];
-  if (v.enabled && v.status === "no_client" && v.client) text = T.status.connecting[1];
+  if (v.status === "no_client" && v.client) text = T.status.connecting[1];
+  if (v.status === "queue" && !v.enabled) text = T.acceptManual;
   message(title, text, s.icon, s.tone);
+}
+
+// Match found. Watcher on: the PC accepts by itself. Off: accept or decline here (the client still offers
+// both as well). Older PCs send no "ready" field: then it is the automatic accept.
+function renderReady(v) {
+  const s = STATUS.ready;
+  const answer = v.ready || "";
+  if (v.enabled || answer === "" ) return message(T.status.ready[0], T.status.ready[1], s.icon, s.tone);
+  if (answer === "Accepted") return message(T.status.ready[0], T.readyAccepted, s.icon, s.tone);
+  if (answer === "Declined") return message(T.status.ready[0], T.readyDeclined, "i-x", "warn");
+  message(T.status.ready[0], T.readyAsk, s.icon, s.tone, [
+    [T.decline, false, () => answerReady(false), answerBusy],
+    [T.accept, true, () => answerReady(true), answerBusy],
+  ]);
+}
+
+// After the game: "play again" once the client shows the result (it refuses before that)
+function renderPostGame(lb) {
+  message(T.gameOver, lb.play_again ? T.againText : T.statsWait, "i-check", "active",
+          [[answerBusy ? "…" : T.playAgain, true, playAgain, answerBusy || !lb.play_again]]);
+}
+
+async function answerReady(accept) {
+  if (answerBusy) return;
+  answerBusy = true;
+  if (view) render(view);
+  try {
+    const r = await call("/api/ready", { accept });
+    if (!r.ok) toast(r.error);
+  } catch (e) {
+    if (e.message !== "401") toast(T.noPc);
+  }
+  answerBusy = false;
+  if (view) render(view);
+}
+
+async function playAgain() {
+  if (answerBusy) return;
+  answerBusy = true;
+  if (view) render(view);
+  try {
+    const r = await call("/api/again", {});
+    if (!r.ok) toast(r.error);
+  } catch (e) {
+    if (e.message !== "401") toast(T.noPc);
+  }
+  answerBusy = false;
+  if (view) render(view);
 }
 
 function renderTeam(list, players, mine, cs) {
@@ -621,10 +696,12 @@ function renderBench(cs) {
 }
 
 function buildGrid(kind, cs) {
-  const ids = (kind === "ban" ? cs.bannable : cs.pickable);
+  const cards = isCardChoice(cs);
+  const ids = kind === "ban" ? cs.bannable : cards ? cs.cards : cs.pickable;
   const all = catalog ? [...catalog.byId.keys()] : [];
   const list = (ids && ids.length ? ids : all).filter((id) => id > 0);
-  const sig = kind + ":" + list.length + ":" + (catalog ? catalog.version : "");
+  // cards: the exact champions count (2-3 of them), otherwise only how many there are
+  const sig = kind + ":" + (cards ? "cards:" + list.join(",") : list.length) + ":" + (catalog ? catalog.version : "");
   if (gridKind === sig) return;
   gridKind = sig;
   list.sort((a, b) => champ(a).name.localeCompare(champ(b).name, lang));
@@ -743,6 +820,8 @@ async function hover(id) {
   selected = id;
   selectedAt = performance.now();
   renderChampSelect(view.champ_select);
+  // ARAM cards: only chosen here, the client gets the card with "Lock in" (nothing to hover there)
+  if (isCardChoice(view.champ_select)) return;
   // "action" names the turn this tap was meant for: the PC refuses it if my turn has changed meanwhile
   try {
     const r = await call("/api/hover", { champ: id, action: a.id });
@@ -894,11 +973,11 @@ async function setSpells(pair) {
   if (view && view.champ_select) renderSpells(view.champ_select);
 }
 
-// In ARAM / Mayhem the start offers 2-3 champion cards: shown big instead of the search grid
+// In ARAM / Mayhem the start offers 2-3 champion cards (a list of their own, cs.cards): shown big
+// instead of the search grid
 function isCardChoice(cs) {
   const a = cs.action;
-  return !!a && a.type === "pick" && cs.bench !== null && cs.bench !== undefined
-    && cs.pickable.length > 0 && cs.pickable.length <= 5;
+  return !!a && a.type === "pick" && Array.isArray(cs.cards) && cs.cards.length > 0;
 }
 
 // ---- lobby: invitations, roles, search ---------------------------------------
@@ -914,7 +993,7 @@ function renderLobby(v, lb) {
   document.body.dataset.tone = searching ? "active" : (lb.invites.length ? "hot" : "active");
   $("lobby-icon").setAttribute("href", searching ? "#i-search" : lb.invites.length && !lobby ? "#i-user" : "#i-bolt");
   $("lobby-title").textContent = searching ? T.searching : lobby ? T.inLobby : lb.invites.length ? T.invite : T.ready;
-  $("lobby-text").textContent = searching ? T.acceptAuto
+  $("lobby-text").textContent = searching ? (v.enabled ? T.acceptAuto : T.acceptManual)
     : lobby ? (lobby.positions ? T.rolesThenSearch : T.startWhenReady)
     : lb.invites.length ? T.invited
     : T.createOrWait;

@@ -2,12 +2,14 @@
 
     .venv\\Scripts\\python.exe tools\\phone_demo.py          (draft: bans and picks)
     .venv\\Scripts\\python.exe tools\\phone_demo.py aram     (ARAM with bench)
+    add "auto" to switch the Watcher on (accepts by itself); without it you accept on the phone
 
 Then open http://127.0.0.1:47823/#k=demo in a browser (phone size via dev tools).
 Only reachable from this PC (127.0.0.1), the real client is never contacted.
 Flow: invitation from a friend -> lobby (you are the leader here, roles in draft) -> search
-started from the phone -> ready check -> champ select (ARAM: 2 champion cards first, then
-bench) -> game (engine sleeps) -> back to the lobby.
+started from the phone -> ready check (accept or decline on the phone) -> champ select (ARAM: 3
+champion cards first, then bench) -> game (engine sleeps) -> result screens -> "play again" from
+the phone -> back in the lobby.
 """
 from __future__ import annotations
 
@@ -24,6 +26,7 @@ import phone  # noqa: E402
 import watcher  # noqa: E402
 
 MODE = "aram" if "aram" in sys.argv[1:] else "draft"
+AUTO = "auto" in sys.argv[1:]
 ME = 2
 POS = ["top", "jungle", "middle", "bottom", "utility"]
 # id, name, map, game mode, ranked, role selection, category, available
@@ -91,6 +94,7 @@ class FakeClient:
         self.phase_since = time.time()
         self.session = None
         self.accepted = False
+        self.declined = False
 
     def make_lobby(self, queue_id=None, members=None):
         q = next(q for q in QUEUES if q[0] == (queue_id or (400 if MODE == "draft" else 450)))
@@ -120,12 +124,15 @@ class FakeClient:
             for p in my_team + their:
                 p["championId"] = pool.pop()
             my_team[ME]["championId"] = 0
-            self.cards = [pool.pop(), pool.pop()]  # champion cards: choose 1 of 2
+            # Like the real client: 3 cards in a list of their own, the pickable list holds every owned
+            # champion, the bench stays empty until the cards are over (15 s), then 30 s to swap
+            self.cards = [pool.pop(), pool.pop(), pool.pop()]
+            self.bench_later = [pool.pop() for _ in range(3)]
             s["actions"] = [[dict(self.action(1, ME, "pick"), isInProgress=True)]]
             s["benchEnabled"] = True
-            s["benchChampions"] = [{"championId": pool.pop()} for _ in range(3)]
+            s["benchChampions"] = []
             self.groups = []
-            self.set_timer(s, "BAN_PICK", 60_000)
+            self.set_timer(s, "BAN_PICK", 15_000)
         else:
             for i, p in enumerate(my_team):
                 p["assignedPosition"] = POS[i]
@@ -181,16 +188,25 @@ class FakeClient:
                 self.phase = "InProgress"
                 self.game_until = now + 12
             elif self.phase == "InProgress" and now > self.game_until:
-                self.new_round("Lobby")  # like "play again": back in the same lobby
+                self.phase, self.phase_since = "WaitingForStats", now
+            elif self.phase == "WaitingForStats" and now - self.phase_since > 2:
+                self.phase, self.phase_since = "PreEndOfGame", now   # honor screen
+            elif self.phase == "PreEndOfGame" and now - self.phase_since > 4:
+                self.phase, self.phase_since = "EndOfGame", now      # stays until "play again"
+            elif self.phase == "ReadyCheck" and self.declined and now - self.phase_since > 1:
+                self.new_round("Lobby")  # declined: out of the queue, back in the lobby
 
     def step_champ_select(self, now):
         s = self.session
         if MODE == "aram":
             card = s["actions"][0][0] if s["actions"] else None
-            if card and not card["completed"] and now - self.phase_since > 12:  # card time is up
-                card["championId"] = card["championId"] or self.cards[0]
-                self.complete(card)
-            if self.time_left() <= 0:
+            if s["timer"]["phase"] == "BAN_PICK" and self.time_left() <= 0:  # card time is up
+                if card and not card["completed"]:
+                    card["championId"] = card["championId"] or self.cards[0]
+                    self.complete(card)
+                s["benchChampions"] += [{"championId": c} for c in self.bench_later]
+                self.set_timer(s, "FINALIZATION", 30_000)
+            elif s["timer"]["phase"] == "FINALIZATION" and self.time_left() <= 0:
                 self.phase, self.phase_since = "GameStart", now
             elif random.random() < 0.003 and s["benchChampions"]:  # a teammate takes from the bench
                 s["benchChampions"].pop(0)
@@ -231,7 +247,7 @@ class FakeClient:
 
     def complete(self, a):
         a["completed"], a["isInProgress"] = True, False
-        if MODE == "aram" and a["actorCellId"] == ME:  # the card not taken goes to the bench
+        if MODE == "aram" and a["actorCellId"] == ME:  # the cards not taken go to the bench
             self.session["benchChampions"] += [{"championId": c} for c in self.cards if c != a["championId"]]
         if a["type"] == "pick":
             for p in self.session["myTeam"] + self.session["theirTeam"]:
@@ -318,9 +334,22 @@ class FakeClient:
                     p["isActive"] = p is hit
                 return 201, hit
             if path == "/lol-matchmaking/v1/ready-check":
-                return 200, {"state": "InProgress", "playerResponse": "Accepted" if self.accepted else "None"}
-            if path == "/lol-matchmaking/v1/ready-check/accept":
-                self.accepted = True
+                if self.phase != "ReadyCheck":
+                    return 404, None
+                answer = "Accepted" if self.accepted else "Declined" if self.declined else "None"
+                return 200, {"state": "InProgress", "playerResponse": answer}
+            if path in ("/lol-matchmaking/v1/ready-check/accept", "/lol-matchmaking/v1/ready-check/decline"):
+                if self.phase != "ReadyCheck" or self.accepted or self.declined:
+                    return 400, None
+                if path.endswith("accept"):
+                    self.accepted = True
+                else:
+                    self.declined = True
+                return 204, None
+            if path == "/lol-lobby/v2/play-again" and method == "POST":
+                if self.phase not in ("PreEndOfGame", "EndOfGame") or not self.lobby:
+                    return 400, None
+                self.new_round("Lobby")
                 return 204, None
             if self.phase != "ChampSelect" or not self.session:
                 return 404, None
@@ -337,7 +366,9 @@ class FakeClient:
                 me["spell2Id"] = body.get("spell2Id", me["spell2Id"])
                 return 204, None
             if path == "/lol-champ-select/v1/pickable-champion-ids":
-                return 200, self.cards if MODE == "aram" else self.owned
+                return 200, self.owned
+            if path == "/lol-lobby-team-builder/champ-select/v1/subset-champion-list":
+                return 200, self.cards if MODE == "aram" else []
             if path == "/lol-champ-select/v1/bannable-champion-ids":
                 return 200, self.champs
             if path.startswith("/lol-champ-select/v1/session/actions/") and method == "PATCH":
@@ -347,6 +378,8 @@ class FakeClient:
                     return 400, None
                 if body.get("completed") and not a["isInProgress"]:
                     return 400, None
+                if MODE == "aram" and body["championId"] not in self.cards:
+                    return 400, None  # only one of the own cards
                 if a["type"] == "ban" and s["timer"].get("phase") == "PLANNING":
                     return 204, None  # answered, but ignored
                 a["championId"] = body["championId"]
@@ -382,10 +415,11 @@ def main():
     server = phone.PhoneServer(w, ROOT / "ui" / "phone", icon=ROOT / "assets" / "icon.png",
                                host="127.0.0.1", key="demo")
     w.start(check_updates=False)  # the demo stays on this PC
-    w.set_enabled(True)
+    if AUTO:
+        w.set_enabled(True)
     if not server.start():
         sys.exit(server.error_text())
-    print(f"Demo ({MODE}) läuft: {server.pair_url}", flush=True)
+    print(f"Demo ({MODE}, {'Watcher an' if AUTO else 'annehmen am Handy'}) läuft: {server.pair_url}", flush=True)
     try:
         while True:
             time.sleep(1)

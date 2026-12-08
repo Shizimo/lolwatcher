@@ -317,7 +317,7 @@ class _Handler(BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         if path not in ("/api/hover", "/api/lock", "/api/bench", "/api/spells", "/api/runes",
                         "/api/invite", "/api/positions", "/api/search",
-                        "/api/lobby", "/api/friend", "/api/leave"):
+                        "/api/lobby", "/api/friend", "/api/leave", "/api/ready", "/api/again"):
             return self._send(404, b"", "text/plain")
         if not self._authorized():
             return
@@ -335,7 +335,11 @@ class _Handler(BaseHTTPRequestHandler):
 
         champ = number("champ")
         w = self.phone.watcher
-        if path == "/api/lobby":
+        if path == "/api/ready":
+            ok, error = w.phone_ready(body.get("accept") is True)
+        elif path == "/api/again":
+            ok, error = w.phone_play_again()
+        elif path == "/api/lobby":
             ok, error = w.phone_create_lobby(number("queue"))
         elif path == "/api/friend":
             ok, error = w.phone_invite_friend(number("id"))

@@ -5,7 +5,6 @@
 const TEXT = {
   de: {
     status: {
-      off:          ["Aus",             "Schalte den Watcher ein, wenn du suchen willst"],
       no_client:    ["Kein Client",     "Starte League of Legends"],
       connecting:   ["Verbinde",        "League-Client startet noch"],
       waiting:      ["Bereit",          "Wartet auf die Spielsuche"],
@@ -14,17 +13,19 @@ const TEXT = {
       champ_select: ["Championauswahl", "Wähle deinen Champion"],
       sleeping:     ["Schläft",         "Spiel läuft, keine Verbindung zum Client"],
     },
+    queueManual: "Annehmen am Handy oder im Client",
+    readyManual: "Am Handy oder im Client annehmen",
     playing: (name) => `Du spielst ${name}`,
     update: (version) => `Version ${version} verfügbar`,
     clientFound: "League-Client gefunden",
     clientMissing: "League-Client nicht gefunden",
     on: "Eingeschaltet",
     off: "Ausgeschaltet",
+    watcherTip: "Nimmt gefundene Matches automatisch an. Ausgeschaltet nimmst du selbst an, am Handy oder im Client.",
     phone: "Handy",
     phoneSub: "Championauswahl live auf dem Handy",
     phones: (n) => (n > 1 ? `${n} Handys verbunden` : "Handy verbunden"),
     scan: "Mit dem Handy scannen",
-    hintOff: "Schalte den Watcher ein, sonst bekommt das Handy keine Daten.",
     hintLive: "Die Championauswahl erscheint dort live.",
     hintWifi: "Handy im selben WLAN. Fragt Windows nach der Firewall: „Private Netzwerke“ erlauben.",
     history: "Verlauf",
@@ -42,7 +43,6 @@ const TEXT = {
   },
   en: {
     status: {
-      off:          ["Off",            "Switch the Watcher on when you want to queue"],
       no_client:    ["No client",      "Start League of Legends"],
       connecting:   ["Connecting",     "League client is still starting"],
       waiting:      ["Ready",          "Waiting for the queue"],
@@ -51,17 +51,19 @@ const TEXT = {
       champ_select: ["Champ select",   "Pick your champion"],
       sleeping:     ["Sleeping",       "Game running, no connection to the client"],
     },
+    queueManual: "Accept on your phone or in the client",
+    readyManual: "Accept on your phone or in the client",
     playing: (name) => `You're playing ${name}`,
     update: (version) => `Version ${version} available`,
     clientFound: "League client found",
     clientMissing: "League client not found",
     on: "Switched on",
     off: "Switched off",
+    watcherTip: "Accepts found matches automatically. When it's off, you accept yourself, on your phone or in the client.",
     phone: "Phone",
     phoneSub: "Champ select live on your phone",
     phones: (n) => (n > 1 ? `${n} phones connected` : "Phone connected"),
     scan: "Scan with your phone",
-    hintOff: "Switch the Watcher on, otherwise the phone gets no data.",
     hintLive: "Champ select shows up there live.",
     hintWifi: "Phone on the same Wi-Fi. If Windows asks about the firewall: allow “Private networks”.",
     history: "History",
@@ -80,7 +82,6 @@ const TEXT = {
 };
 
 const STATUS = {
-  off:          { icon: "i-power",    tone: "off" },
   no_client:    { icon: "i-plug-off", tone: "warn" },
   connecting:   { icon: "i-plug-off", tone: "warn" },
   waiting:      { icon: "i-bolt",     tone: "active" },
@@ -108,7 +109,8 @@ function api() {
   return window.pywebview && window.pywebview.api;
 }
 
-// Fixed labels in the page: data-t = text, data-t-label = aria-label, data-t-alt = alt text
+// Fixed labels in the page: data-t = text, data-t-label = aria-label, data-t-alt = alt text,
+// data-t-title = tooltip
 function applyLang(next) {
   if (next === lang || !TEXT[next]) return false;
   lang = next;
@@ -117,6 +119,7 @@ function applyLang(next) {
   document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = T[el.dataset.t]; });
   document.querySelectorAll("[data-t-label]").forEach((el) => { el.setAttribute("aria-label", T[el.dataset.tLabel]); });
   document.querySelectorAll("[data-t-alt]").forEach((el) => { el.setAttribute("alt", T[el.dataset.tAlt]); });
+  document.querySelectorAll("[data-t-title]").forEach((el) => { el.setAttribute("title", T[el.dataset.tTitle]); });
   document.querySelectorAll("[data-only]").forEach((el) => { el.hidden = el.dataset.only !== lang; });
   document.querySelectorAll(".lang-btn").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
   return true;
@@ -161,7 +164,7 @@ function renderHistory(history, langChanged) {
   list.classList.toggle("scrolls", list.scrollHeight > list.clientHeight + 1);
 }
 
-function renderPhone(phone, watcherOn) {
+function renderPhone(phone) {
   phoneEnabled = !!phone.enabled;
   $("toggle-phone").setAttribute("aria-checked", String(phoneEnabled));
   $("toggle-phone-sub").textContent = phone.error || T.phoneSub;
@@ -174,16 +177,18 @@ function renderPhone(phone, watcherOn) {
   card.dataset.connected = String(connected);
   if (phone.qr && $("phone-qr").getAttribute("src") !== phone.qr) $("phone-qr").src = phone.qr;
   $("phone-title").textContent = connected ? T.phones(phone.clients) : T.scan;
-  $("phone-hint").textContent = !watcherOn ? T.hintOff : connected ? T.hintLive : T.hintWifi;
+  $("phone-hint").textContent = connected ? T.hintLive : T.hintWifi;
   $("phone-url").textContent = phone.url || "";
 }
 
 window.render = function render(state) {
   const langChanged = applyLang(state.lang || lang || "de");
-  const key = STATUS[state.status] ? state.status : "off";
+  const key = STATUS[state.status] ? state.status : "connecting";
   const s = STATUS[key];
-  const [label, hint] = T.status[key];
   enabled = !!state.enabled;
+  const [label, auto] = T.status[key];
+  // Watcher off: queue and ready check wait for the player (phone or client)
+  const hint = enabled ? auto : key === "queue" ? T.queueManual : key === "ready" ? T.readyManual : auto;
 
   document.body.dataset.status = state.status;
   document.body.dataset.tone = s.tone;
@@ -202,7 +207,7 @@ window.render = function render(state) {
   if (state.version) $("version").textContent = "v" + state.version;
 
   renderUpdate(state.update || "");
-  renderPhone(state.phone || {}, enabled);
+  renderPhone(state.phone || {});
 
   renderHistory(state.history || [], langChanged);
 };

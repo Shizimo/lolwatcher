@@ -6,7 +6,7 @@
   <title>League Watcher</title>
   <link rel="stylesheet" href="styles.css">
 </head>
-<body data-status="off" data-enabled="false">
+<body data-status="connecting" data-enabled="false">
 
   <!-- Icon sprite (outline, 24px grid) -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -77,8 +77,8 @@
           <svg class="orb-icon"><use id="status-icon" href="#i-power"/></svg>
         </div>
         <div class="status-text">
-          <p class="status-label" id="status-label">Aus</p>
-          <p class="status-detail" id="status-detail">Schalte den Watcher ein, wenn du suchen willst</p>
+          <p class="status-label" id="status-label">Verbinde</p>
+          <p class="status-detail" id="status-detail">League-Client startet noch</p>
         </div>
       </section>
 
@@ -88,7 +88,10 @@
       </p>
 
       <section class="controls">
-        <button class="toggle toggle-main" id="toggle" type="button" role="switch" aria-checked="false">
+        <!-- Watcher = accept found matches automatically. The connection to the client runs from app start. -->
+        <button class="toggle toggle-main" id="toggle" type="button" role="switch" aria-checked="false"
+                title="Nimmt gefundene Matches automatisch an. Ausgeschaltet nimmst du selbst an, am Handy oder im Client."
+                data-t-title="watcherTip">
           <span class="toggle-copy">
             <span class="toggle-title">Watcher</span>
             <span class="toggle-sub" id="toggle-sub">Ausgeschaltet</span>
